@@ -1,28 +1,44 @@
 import { useState, useEffect } from "react";
 import Button from "./Button";
 import History from "./History";
+import { evaluate } from "mathjs";
 
 function Calculator() {
   const [input, setInput] = useState("");
-  const [history, setHistory] = useState([]);
+  const [result, setResult] = useState("");
+
+  const [history, setHistory] = useState(() => {
+    const savedHistory = localStorage.getItem("calcHistory");
+
+    return savedHistory
+      ? JSON.parse(savedHistory)
+      : [];
+  });
+
+  const [darkMode, setDarkMode] = useState(true);
 
   const buttons = [
     "C",
+    "DEL",
     "(",
     ")",
     "/",
+
     "7",
     "8",
     "9",
     "*",
+
     "4",
     "5",
     "6",
     "-",
+
     "1",
     "2",
     "3",
     "+",
+
     "0",
     ".",
     "%",
@@ -32,28 +48,52 @@ function Calculator() {
   const handleClick = (value) => {
     if (value === "C") {
       setInput("");
+      setResult("");
+      return;
+    }
+
+    if (value === "DEL") {
+      setInput((prev) => prev.slice(0, -1));
       return;
     }
 
     if (value === "=") {
       try {
-        const result = eval(input).toString();
+        const calculationResult =
+  evaluate(input).toString();
 
-        setHistory((prev) => [
-          `${input} = ${result}`,
-          ...prev,
-        ]);
+        const time =
+  new Date().toLocaleTimeString();
 
-        setInput(result);
-      } catch {
-        setInput("Error");
-      }
+setHistory((prev) => [
+  `${input} = ${calculationResult} (${time})`,
+  ...prev.slice(0, 9),
+]);
 
+        setResult(calculationResult);
+      } catch (error) {
+  console.error(error);
+
+  setResult("Invalid Expression");
+}
       return;
     }
 
+    setResult("");
     setInput((prev) => prev + value);
   };
+
+  const clearHistory = () => {
+    setHistory([]);
+  };
+
+  // Save History
+  useEffect(() => {
+    localStorage.setItem(
+      "calcHistory",
+      JSON.stringify(history)
+    );
+  }, [history]);
 
   // Keyboard Support
   useEffect(() => {
@@ -87,13 +127,34 @@ function Calculator() {
   }, [input]);
 
   return (
-    <div className="calculator-container">
-
+    <div
+      className={`calculator-container ${
+        darkMode ? "dark" : "light"
+      }`}
+    >
       <div className="calculator">
+        <div className="calculator-header">
+          <h2>Calculator Pro</h2>
+
+          <button
+            className="theme-toggle"
+            onClick={() =>
+              setDarkMode(!darkMode)
+            }
+          >
+            {darkMode ? "☀️" : "🌙"}
+          </button>
+        </div>
 
         <div className="display">
-          {input || "0"}
-        </div>
+  <div className="previous-input">
+    {input}
+  </div>
+
+  <div className="current-input">
+    {result || "0"}
+  </div>
+</div>
 
         <div className="buttons">
           {buttons.map((btn, index) => (
@@ -106,6 +167,8 @@ function Calculator() {
                   ? "equal"
                   : btn === "C"
                   ? "clear"
+                  : btn === "DEL"
+                  ? "delete"
                   : ""
               }
             />
@@ -113,7 +176,10 @@ function Calculator() {
         </div>
       </div>
 
-      <History history={history} />
+      <History
+        history={history}
+        clearHistory={clearHistory}
+      />
     </div>
   );
 }
